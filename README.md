@@ -13,7 +13,7 @@
 [![Three.js](https://img.shields.io/badge/Three.js-0.186-000000.svg?logo=three.js)](https://threejs.org/)
 [![React 19](https://img.shields.io/badge/React-19.2-61dafb.svg?logo=react)](https://react.dev/)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5.0-3178c6.svg?logo=typescript)](https://www.typescriptlang.org/)
-[![Unit Tests](https://img.shields.io/badge/Vitest-41%20passed-brightgreen.svg)](#-测试)
+[![Unit Tests](https://img.shields.io/badge/Vitest-43%20passed-brightgreen.svg)](#-测试)
 
 在线体验：[galaxy.zxcorner.cn](https://galaxy.zxcorner.cn/) ｜ [star-sea-hero.pages.dev](https://star-sea-hero.pages.dev/)
 
@@ -52,7 +52,7 @@
 | 画面元素 | 代码里实际怎么做的 | 和真实星空的差别 |
 | --- | --- | --- |
 | ✨ 恒星闪烁 | 正弦 / 余弦函数驱动，频率与相位随机、越靠近地平线越快 | 真实闪烁来自大气湍流，随气团、视宁度、气压变化，不会规律起伏 |
-| 🌌 背景星点 | HYG v4.1 的 8,872 颗 HIP 恒星；星座连线端点即使暗于 6.5 等也保留 | 位置来自统一星表；绘制亮度和颜色仍是近似 |
+| 🌌 背景星点 | HYG v4.1 的 8,871 个 HIP 目录位置；星座连线端点即使暗于 6.5 等也保留 | 位置来自统一星表；绘制亮度和颜色仍是近似 |
 | 🌌 银河 | 等距柱状全天贴图按 RA/Dec 采样，并与恒星共用 J2000 到地平坐标变换 | 它是成像底图，经过艺术化调色，不是实时银河辐射或消光模型 |
 | 🔭 深空天体（仙女座 M31、麦哲伦云等） | 当前作为银河底图纹理呈现，没有逐个建模 | 细节与精确定位受底图分辨率和图像来源限制 |
 | ⭐ 亮度与颜色 | 用星表里的视星等近似映射点的大小与亮度，颜色取自预设色值 | 没有做真实的星等—亮度标度、色指数—色温换算，也没有真实的大气消光变暗 |
@@ -63,7 +63,7 @@
 | 🗓️ 星座最佳观测季 / 纬度 | 根据图形端点、观测者经度、当前年份和太阳高度动态评分 | 预设纬度只覆盖四个纬度带，不代表所有实地的最佳观测条件 |
 | ⏱️ 时间流转 | 1x = 每秒推进 1 分钟天空时间（相当于现实 60 倍），可选 1 / 2 / 5 / 10 / 30 / 60 倍 | 不是按真实恒星日速率逐秒播放，是加速演示 |
 
-> 星点、连线和银河底图共用坐标变换；IAU 星座边界规定天区归属，传统图形连线取自 Stellarium modern。颜色、亮度和大气效果仍是视觉近似。
+> 星点、连线、IAU B1875 星座边界和银河底图共用坐标变换。连线取自 IAU 星图发布的图形数据；IAU 星图未画出图形的山案座和显微镜座沿用 Stellarium 补图。颜色、亮度和大气效果仍是视觉近似。
 
 ## ✨ 画面里做了什么
 
@@ -75,8 +75,8 @@
 
 ### 2. 星点与星座
 
-- **8,872 颗恒星**：取自 HYG v4.1 HIP 记录，涵盖视星等 ≤ 6.5 的星点和所有连线端点。
-- **全部 88 个星座**：使用 Stellarium modern HIP 连线，提供中文、拉丁名和 IAU 三字母缩写。
+- **8,871 个 HIP 目录位置**：取自 HYG v4.1，涵盖视星等 ≤ 6.5 的星点和所有连线端点。
+- **全部 88 个星座**：连线取自 IAU 官方图，山案座与显微镜座使用 Stellarium 补图，并显示 IAU 三字母缩写。星座归属依据 B1875 边界和实测坐标判定。
 - **天区特写**：选中星座后镜头平滑推近并高亮连线。
 - **地平遮挡**：落到海平面以下的星点与连线会被裁掉。
 
@@ -124,8 +124,9 @@
 
 | 用途 | 来源 |
 | --- | --- |
-| 恒星（8,872 颗） | HYG v4.1，HIP / J2000 赤道坐标 / 视星等；CC BY-SA 4.0 |
-| 星座图形（88 个星座） | Stellarium modern sky culture；CC BY-SA 4.0 |
+| 恒星（8,871 个 HIP 目录位置） | HYG v4.1，HIP / J2000 赤道坐标 / 视星等；CC BY-SA 4.0 |
+| 星座图形（88 个星座） | IAU 官方星图线条和 Stellarium modern_iau 补图；见 DATA_SOURCES.md |
+| IAU 天区边界 | Stellarium modern_iau 中 B1875 标注的官方边界 |
 | 银河全景贴图 | Stellarium 全天穹全景图（1K / 2K / 4K / 8K 等距柱状投影） |
 | 地平换算 | `astronomy-engine` 的 EQJ→HOR 旋转矩阵（几何地平） |
 
@@ -184,8 +185,8 @@
 ## 🧪 测试
 
 ```bash
-npm run test        # Vitest 单元测试（41 项）
-npm run test:e2e    # Playwright 端到端测试（12 项）
+npm run test        # Vitest 单元测试（43 项）
+npm run test:e2e    # Playwright 端到端测试（13 项）
 ```
 
 单元测试覆盖坐标换算、星座高度角、地平遮挡、银河贴图分级加载与画质分档；端到端测试覆盖响应式布局、时间流转跳转与沉浸模式交互。
@@ -215,4 +216,4 @@ star-sea-hero/
 
 本项目采用 [MIT License](LICENSE) 协议开源。欢迎自由学习、分享、衍生。
 
-恒星与连线使用真实星表和 Stellarium 星座图形，并按共同的天球坐标定位。颜色、亮度、大气和水面仍是视觉近似；完整的独立天图验收仍在进行中。
+恒星、星座连线和 IAU 天区边界使用独立交叉核对过的目录数据，并与银河底图共用天球坐标。颜色、亮度、大气和水面仍是视觉近似。

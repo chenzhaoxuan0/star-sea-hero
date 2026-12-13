@@ -19,11 +19,29 @@ export type StarRecord = {
 export type ConstellationDefinition = {
   id: string;
   abbreviation: string;
+  boundarySegmentIds: string[];
   nameZh: string;
   nameEn: string;
   descriptionZh: string;
   descriptionEn: string;
   segments: Array<[string, string]>;
+};
+
+export type IauBoundaryEdge = {
+  id: string;
+  edgeType: "M+" | "P+";
+  ra1Hours: number;
+  dec1Degrees: number;
+  ra2Hours: number;
+  dec2Degrees: number;
+  constellationIds: [string, string];
+};
+
+export type IauBoundaryPolyline = {
+  id: string;
+  constellationIds: [string, string];
+  /** Consecutive XYZ triples in J2000, sampled along the IAU B1875 boundary. */
+  positions: number[];
 };
 
 export type HorizonPosition = {

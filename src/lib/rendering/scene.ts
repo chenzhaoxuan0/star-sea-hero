@@ -85,6 +85,10 @@ export function createScene(
   scene.add(sky.starPoints);
   scene.add(sky.constellationLines);
   scene.add(sky.selectedLines);
+  scene.add(sky.constellationBoundaries);
+  scene.add(sky.selectedBoundaries);
+  sky.selectedLines.name = "selected-constellation-lines";
+  sky.selectedBoundaries.name = "selected-constellation-boundaries";
 
   // 2. Physical Ocean Surface (Planar Reflector)
   const ocean: OceanHandle = createOcean(quality);

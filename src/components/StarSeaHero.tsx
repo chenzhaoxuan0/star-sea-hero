@@ -229,6 +229,7 @@ export default function StarSeaHero() {
           <StarSeaCanvas
             observer={observer}
             selectedId={selectedId}
+            isImmersive={isImmersive}
             targetNonce={focusNonce}
             waveMode={waveMode}
             cloudSettings={cloudSettings}

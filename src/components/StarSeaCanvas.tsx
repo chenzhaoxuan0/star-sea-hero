@@ -25,6 +25,7 @@ export default function StarSeaCanvas({
   onError,
   observer,
   selectedId,
+  isImmersive = false,
   targetNonce,
   waveMode = "rippled",
   cloudSettings,
@@ -39,6 +40,7 @@ export default function StarSeaCanvas({
   onError: (error: unknown) => void;
   observer: Observer;
   selectedId: string;
+  isImmersive?: boolean;
   targetNonce?: number;
   waveMode?: "calm" | "rippled";
   cloudSettings?: CloudSettings;
@@ -56,6 +58,8 @@ export default function StarSeaCanvas({
   const view = useRef({ yaw: 0, pitch: 0.28 });
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
+  const isImmersiveRef = useRef(isImmersive);
+  isImmersiveRef.current = isImmersive;
   const onCanvasClickRef = useRef(onCanvasClick);
   onCanvasClickRef.current = onCanvasClick;
   // Held in a ref so a new callback identity from the parent cannot tear down and
@@ -113,12 +117,13 @@ export default function StarSeaCanvas({
     handleRef.current?.orient(skyOrientation(observer, new Date(simDateMs.current), orientation.current));
   }, [observer]);
 
-  // Update constellation lines dynamically without tearing down the WebGL scene
+  // Hide selected cyan geometry in immersive mode while keeping the selected
+  // constellation and camera target. Restore the selection when controls return.
   useEffect(() => {
     if (handleRef.current) {
-      handleRef.current.updateConstellation(selectedId);
+      handleRef.current.updateConstellation(isImmersive ? "" : selectedId);
     }
-  }, [selectedId]);
+  }, [selectedId, isImmersive]);
 
   // Re-run only the panorama ladder when the visitor changes the target clarity. The
   // scene, stars and ocean stay alive; rebuilding them would reset the camera and restart
@@ -217,7 +222,7 @@ export default function StarSeaCanvas({
           getQualitySettings(level),
           BRIGHT_STARS,
           CONSTELLATIONS,
-          selectedIdRef.current,
+          isImmersiveRef.current ? "" : selectedIdRef.current,
           waveModeRef.current === "rippled" ? 1.0 : 0.0,
           initialOrientation,
           { onMilkyWayProgress: onMilkyWayProgressRef.current },

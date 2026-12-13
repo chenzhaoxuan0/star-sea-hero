@@ -30,10 +30,12 @@ describe("astronomy coordinate conversion", () => {
   });
 
   it("uses the same RA seam and declination direction as the panorama", () => {
-    expect(milkyWayUv({ raHours: 6, decDegrees: 0 })).toEqual({ u: 0, v: 0.5 });
-    expect(milkyWayUv({ raHours: 0, decDegrees: 90 })).toEqual({ u: 0.25, v: 1 });
-    expect(milkyWayUv({ raHours: 12, decDegrees: -90 })).toEqual({ u: 0.75, v: 0 });
-    expect(milkyWayUv({ raHours: 24, decDegrees: 0 })).toEqual({ u: 0.25, v: 0.5 });
+    expect(milkyWayUv({ raHours: 6, decDegrees: 0 }).u).toBeCloseTo(0.0001944444, 8);
+    expect(milkyWayUv({ raHours: 0, decDegrees: 90 }).u).toBeCloseTo(0.2501944444, 8);
+    expect(milkyWayUv({ raHours: 0, decDegrees: 90 }).v).toBeCloseTo(1.0000777778, 8);
+    expect(milkyWayUv({ raHours: 12, decDegrees: -90 }).u).toBeCloseTo(0.7501944444, 8);
+    expect(milkyWayUv({ raHours: 12, decDegrees: -90 }).v).toBeCloseTo(0.0000777778, 8);
+    expect(milkyWayUv({ raHours: 24, decDegrees: 0 }).u).toBeCloseTo(0.2501944444, 8);
   });
 
   it("maps HIP J2000 vectors through Astronomy Engine into Three.js east/up/south", () => {

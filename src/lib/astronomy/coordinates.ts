@@ -6,11 +6,20 @@ type Equatorial = Pick<StarRecord, "raHours" | "decDegrees">;
 const DEG = Math.PI / 180;
 const STAR_RADIUS = 42;
 export const MILKY_WAY_RA_ORIGIN_TURNS = 0.25;
+// Registration against 27 OpenNGC globular-cluster centers in the local
+// equirectangular tiers shows the raster centers 0.07° east of nominal RA.
+export const MILKY_WAY_RA_CORRECTION_DEGREES = 0.07;
+export const MILKY_WAY_RA_SAMPLING_ORIGIN_TURNS =
+  MILKY_WAY_RA_ORIGIN_TURNS + MILKY_WAY_RA_CORRECTION_DEGREES / 360;
 export const MILKY_WAY_DECLINATION_ORIGIN_TURNS = 0.5;
+export const MILKY_WAY_DECLINATION_CORRECTION_DEGREES = 0.014;
+export const MILKY_WAY_DECLINATION_SAMPLING_ORIGIN_TURNS =
+  MILKY_WAY_DECLINATION_ORIGIN_TURNS +
+  MILKY_WAY_DECLINATION_CORRECTION_DEGREES / 180;
 
 export function milkyWayUv(star: Equatorial) {
-  const u = ((MILKY_WAY_RA_ORIGIN_TURNS - star.raHours / 24) % 1 + 1) % 1;
-  const v = MILKY_WAY_DECLINATION_ORIGIN_TURNS + star.decDegrees / 180;
+  const u = ((MILKY_WAY_RA_SAMPLING_ORIGIN_TURNS - star.raHours / 24) % 1 + 1) % 1;
+  const v = MILKY_WAY_DECLINATION_SAMPLING_ORIGIN_TURNS + star.decDegrees / 180;
   return { u, v };
 }
 

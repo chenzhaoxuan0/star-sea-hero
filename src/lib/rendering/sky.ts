@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { SkyShader } from "./shaders/skyShader";
 import { equatorialVector } from "@/lib/astronomy/coordinates";
+import { IAU_BOUNDARIES } from "@/lib/astronomy/iauBoundaries";
 import {
   chooseMilkyWayLadder,
   loadMilkyWayTexture,
@@ -10,6 +11,8 @@ import {
   type MilkyWayTier,
 } from "./milkyWayTexture";
 import type { ConstellationDefinition, StarRecord } from "@/types/astronomy";
+
+const IAU_BOUNDARIES_BY_ID = new Map(IAU_BOUNDARIES.map((edge) => [edge.id, edge]));
 
 export type SkyOptions = {
   /** Upper bound reported by the GL implementation, used to cap anisotropy. */
@@ -24,6 +27,8 @@ export type SkyHandle = {
   starPoints: THREE.Points;
   constellationLines: THREE.LineSegments;
   selectedLines: THREE.LineSegments;
+  constellationBoundaries: THREE.LineSegments;
+  selectedBoundaries: THREE.LineSegments;
   update: (elapsed: number) => void;
   updateConstellations: (selectedId: string) => void;
   orient: (equatorialToWorld: THREE.Matrix4) => void;
@@ -252,28 +257,54 @@ export function createSky(
 
   const starPoints = new THREE.Points(starGeometry, starMaterial);
 
+  const boundaryPositions = new Float32Array(
+    IAU_BOUNDARIES.reduce((total, edge) => total + edge.positions.length, 0),
+  );
+  const boundaryIndexById = new Map<string, number>();
+  let boundaryFloatOffset = 0;
+  for (const edge of IAU_BOUNDARIES) {
+    boundaryIndexById.set(edge.id, boundaryFloatOffset / 3);
+    boundaryPositions.set(edge.positions, boundaryFloatOffset);
+    boundaryFloatOffset += edge.positions.length;
+  }
+  const boundaryGeometry = new THREE.BufferGeometry();
+  boundaryGeometry.setAttribute(
+    "position",
+    new THREE.BufferAttribute(boundaryPositions, 3),
+  );
+
   // Reuse the actual star vertices. Three clips crossing segments in world
   // space, even when one endpoint is far below the horizon.
   const horizon = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  function lines(selected: boolean) {
+  function lines(selected: boolean, source: THREE.BufferGeometry, opacity: number) {
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", starGeometry.getAttribute("position"));
+    geometry.setAttribute("position", source.getAttribute("position"));
     const material = new THREE.LineBasicMaterial({
       color: selected ? "#00f0ff" : "#7faac9",
       transparent: true,
-      opacity: selected ? 1 : 0.24,
+      opacity,
       depthWrite: false,
       depthTest: false,
       clippingPlanes: [horizon],
     });
     return new THREE.LineSegments(geometry, material);
   }
-  const constellationLines = lines(false);
-  const selectedLines = lines(true);
+  const constellationBoundaries = lines(false, boundaryGeometry, 0.13);
+  const selectedBoundaries = lines(true, boundaryGeometry, 0.7);
+  const constellationLines = lines(false, starGeometry, 0.24);
+  const selectedLines = lines(true, starGeometry, 1);
+  constellationBoundaries.renderOrder = 70;
   constellationLines.renderOrder = 80;
   starPoints.renderOrder = 90;
   selectedLines.renderOrder = 100;
-  const objects = [starPoints, constellationLines, selectedLines];
+  selectedBoundaries.renderOrder = 110;
+  const objects = [
+    starPoints,
+    constellationLines,
+    selectedLines,
+    constellationBoundaries,
+    selectedBoundaries,
+  ];
   for (const object of objects) {
     object.matrixAutoUpdate = false;
     object.frustumCulled = false;
@@ -292,14 +323,35 @@ export function createSky(
   const updateConstellations = (selectedId: string) => {
     const normal: number[] = [];
     const selected: number[] = [];
+    const normalBoundary: number[] = [];
+    const selectedBoundary: number[] = [];
+    const selectedBoundaryIds = new Set<string>();
     for (const c of constellations) {
-      const destination = c.id === selectedId ? selected : normal;
+      const isSelected = c.id === selectedId;
+      const destination = isSelected ? selected : normal;
       for (const [a, b] of c.segments) {
         destination.push(index.get(a)!, index.get(b)!);
+      }
+      for (const boundaryId of c.boundarySegmentIds) {
+        const edge = IAU_BOUNDARIES_BY_ID.get(boundaryId);
+        const firstVertex = boundaryIndexById.get(boundaryId);
+        if (!edge || firstVertex === undefined) continue;
+        if (isSelected) selectedBoundaryIds.add(boundaryId);
+      }
+    }
+    for (const edge of IAU_BOUNDARIES) {
+      const boundaryDestination = selectedBoundaryIds.has(edge.id) ? selectedBoundary : normalBoundary;
+      const firstVertex = boundaryIndexById.get(edge.id);
+      if (firstVertex === undefined) continue;
+      const vertexCount = edge.positions.length / 3;
+      for (let i = 1; i < vertexCount; ++i) {
+        boundaryDestination.push(firstVertex + i - 1, firstVertex + i);
       }
     }
     constellationLines.geometry.setIndex(normal);
     selectedLines.geometry.setIndex(selected);
+    constellationBoundaries.geometry.setIndex(normalBoundary);
+    selectedBoundaries.geometry.setIndex(selectedBoundary);
     const highlighted = new Set(selected);
     stars.forEach((star, i) => {
       const active = highlighted.has(i);
@@ -343,10 +395,16 @@ export function createSky(
     skyMaterial.dispose();
     starGeometry.dispose();
     starMaterial.dispose();
-    for (const layer of [constellationLines, selectedLines]) {
+    for (const layer of [
+      constellationLines,
+      selectedLines,
+      constellationBoundaries,
+      selectedBoundaries,
+    ]) {
       layer.geometry.dispose();
       layer.material.dispose();
     }
+    boundaryGeometry.dispose();
   };
 
   return {
@@ -354,6 +412,8 @@ export function createSky(
     starPoints,
     constellationLines,
     selectedLines,
+    constellationBoundaries,
+    selectedBoundaries,
     orient,
     update,
     updateConstellations,

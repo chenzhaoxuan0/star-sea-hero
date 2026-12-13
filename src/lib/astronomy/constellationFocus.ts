@@ -1,4 +1,4 @@
-import { Body, Equator, Horizon, SiderealTime } from "astronomy-engine";
+import { Body, Constellation, Equator, Horizon, SiderealTime } from "astronomy-engine";
 import { CONSTELLATIONS } from "@/data/constellations";
 import {
   formatCoordinatesLabel,
@@ -152,6 +152,24 @@ export const CONSTELLATION_CENTERS = new Map<string, StarRecord>(
     },
   ]),
 );
+
+// Positions in HYG are already expressed at J2000 equinox. Re-evaluate the
+// actual IAU B1875 boundaries here so the handful of catalog records whose
+// `con` field disagrees with their coordinates receive the correct region id.
+const IAU_REGION_BY_ABBREVIATION = new Map(
+  CONSTELLATIONS.map((constellation) => [
+    constellation.abbreviation,
+    constellation.id,
+  ]),
+);
+export const IAU_CLASSIFIED_STARS = STAR_BY_ID.size
+  ? new Map(
+      Array.from(STAR_BY_ID.values(), (star) => {
+        const code = Constellation(star.raHours, star.decDegrees).symbol;
+        return [star.id, IAU_REGION_BY_ABBREVIATION.get(code) ?? star.constellation] as const;
+      }),
+    )
+  : new Map<string, string>();
 
 /**
  * Finds the night in `year` when `targetRaHours` is closest to meridian transit

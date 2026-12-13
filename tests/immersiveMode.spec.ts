@@ -119,3 +119,34 @@ test("immersive mode button completely hides all UI and restores after 3 clicks 
 
   expect(errors).toEqual([]);
 });
+
+test("immersive mode clears constellation cyan highlights and restores them on exit", async ({ page }) => {
+  await page.goto("/");
+  const canvas = page.getByTestId("star-sea-canvas");
+  await expect(canvas).toHaveClass(/is-ready/, { timeout: 30_000 });
+
+  await page.locator('select[aria-label="选择星宿天区"]').selectOption("leo");
+  const selectedCounts = () => page.evaluate(() => {
+    const debug = (window as unknown as {
+      __debug?: { handle?: { scene?: { getObjectByName: (name: string) => { geometry: { index?: { count: number } | null } } | undefined } } };
+    }).__debug;
+    return [
+      debug?.handle?.scene?.getObjectByName("selected-constellation-lines")?.geometry.index?.count ?? 0,
+      debug?.handle?.scene?.getObjectByName("selected-constellation-boundaries")?.geometry.index?.count ?? 0,
+    ];
+  });
+
+  await expect.poll(async () => (await selectedCounts())[0]).toBeGreaterThan(0);
+  await expect.poll(async () => (await selectedCounts())[1]).toBeGreaterThan(0);
+  const beforeImmersive = await selectedCounts();
+
+  await page.locator('button[title*="沉浸式观看"]').click();
+  await expect.poll(selectedCounts).toEqual([0, 0]);
+
+  await canvas.click({ position: { x: 250, y: 250 } });
+  await page.waitForTimeout(120);
+  await canvas.click({ position: { x: 270, y: 270 } });
+  await page.waitForTimeout(120);
+  await canvas.click({ position: { x: 290, y: 290 } });
+  await expect.poll(selectedCounts).toEqual(beforeImmersive);
+});
