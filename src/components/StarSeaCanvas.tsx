@@ -12,19 +12,13 @@ import {
   type MilkyWayProgress,
   type MilkyWayTier,
 } from "@/lib/rendering/milkyWayTexture";
-import { BRIGHT_STARS, createFaintStarField } from "@/data/stars";
-import { calculateMilkyWayBasis, starsToHorizon, starToHorizon } from "@/lib/astronomy/coordinates";
-import { toAstronomyObserver } from "@/lib/astronomy/observer";
-import { getOptimalObserverForConstellation } from "@/lib/astronomy/constellationFocus";
+import { BRIGHT_STARS } from "@/data/stars";
+import { skyOrientation } from "@/lib/rendering/orientation";
+import { starToHorizon } from "@/lib/astronomy/coordinates";
+import { CONSTELLATION_CENTERS } from "@/lib/astronomy/constellationFocus";
 import { CONSTELLATIONS } from "@/data/constellations";
 import type { CloudSettings, Observer } from "@/types/astronomy";
 import type { SceneHandle } from "@/lib/rendering/scene";
-
-// Pre-allocated static vector and matrix pool for 60 FPS zero-allocation rendering
-const poolXVec = new THREE.Vector3();
-const poolYVec = new THREE.Vector3();
-const poolZVec = new THREE.Vector3();
-const poolMwMat = new THREE.Matrix4();
 
 export default function StarSeaCanvas({
   onReady,
@@ -32,7 +26,6 @@ export default function StarSeaCanvas({
   observer,
   selectedId,
   targetNonce,
-  selectedTimezone = "UTC+8",
   waveMode = "rippled",
   cloudSettings,
   isPlaying = true,
@@ -47,7 +40,6 @@ export default function StarSeaCanvas({
   observer: Observer;
   selectedId: string;
   targetNonce?: number;
-  selectedTimezone?: string;
   waveMode?: "calm" | "rippled";
   cloudSettings?: CloudSettings;
   isPlaying?: boolean;
@@ -72,7 +64,7 @@ export default function StarSeaCanvas({
   onMilkyWayProgressRef.current = onMilkyWayProgress;
   const waveModeRef = useRef(waveMode);
   waveModeRef.current = waveMode;
-  const catalogRef = useRef<ReturnType<typeof createFaintStarField>>([]);
+  const orientation = useRef(new THREE.Matrix4());
   const observerRef = useRef(observer);
   observerRef.current = observer;
   const cloudSettingsRef = useRef(cloudSettings);
@@ -83,12 +75,9 @@ export default function StarSeaCanvas({
   playSpeedRef.current = playSpeed;
   const onObserverDateUpdateRef = useRef(onObserverDateUpdate);
   onObserverDateUpdateRef.current = onObserverDateUpdate;
-  const selectedTimezoneRef = useRef(selectedTimezone);
-  selectedTimezoneRef.current = selectedTimezone;
   const simDateMs = useRef(new Date(observer.date).getTime());
   const lastUiSyncTime = useRef(0);
-  const lastSyncedLat = useRef(observer.latitude);
-  const lastSyncedLon = useRef(observer.longitude);
+  const lastReportedDate = useRef<string | null>(null);
 
   // Sync simulation timestamp when pausing
   useEffect(() => {
@@ -115,36 +104,13 @@ export default function StarSeaCanvas({
     }
   }, [cloudSettings]);
 
-  // Update stars & Milky Way matrix smoothly when observer time/location changes (e.g. from user controls, date picker, or selection)
+  // React echoes the simulation clock to the controls. Do not rewind to
+  // this (possibly stale) instant on fast playback or longitude changes.
   useEffect(() => {
-    if (!handleRef.current) return;
-
-    const incomingMs = new Date(observer.date).getTime();
-    const isExternalDateJump = Math.abs(incomingMs - simDateMs.current) > 2000;
-    const isLocationChange =
-      observer.latitude !== lastSyncedLat.current ||
-      observer.longitude !== lastSyncedLon.current;
-
-    // During playback, skip if this is merely our own 400ms periodic UI date sync from the render loop
-    if (isPlayingRef.current && !isExternalDateJump && !isLocationChange) {
-      return;
+    if (observer.date !== lastReportedDate.current) {
+      simDateMs.current = Date.parse(observer.date);
     }
-
-    lastSyncedLat.current = observer.latitude;
-    lastSyncedLon.current = observer.longitude;
-    simDateMs.current = incomingMs;
-    observerRef.current = observer;
-
-    if (catalogRef.current.length > 0) {
-      const visibleStars = starsToHorizon(catalogRef.current, observer);
-      handleRef.current.updateStars(visibleStars, selectedIdRef.current);
-    }
-    const basis = calculateMilkyWayBasis(observer);
-    poolXVec.set(basis.xAxis.x, basis.xAxis.y, basis.xAxis.z);
-    poolYVec.set(basis.yAxis.x, basis.yAxis.y, basis.yAxis.z);
-    poolZVec.set(basis.zAxis.x, basis.zAxis.y, basis.zAxis.z);
-    poolMwMat.makeBasis(poolXVec, poolYVec, poolZVec).invert();
-    handleRef.current.updateMilkyWay(poolMwMat);
+    handleRef.current?.orient(skyOrientation(observer, new Date(simDateMs.current), orientation.current));
   }, [observer]);
 
   // Update constellation lines dynamically without tearing down the WebGL scene
@@ -175,65 +141,11 @@ export default function StarSeaCanvas({
     let targetPitch = 0.28;
 
     if (selectedId) {
-      const constellation = CONSTELLATIONS.find((item) => item.id === selectedId);
-      if (constellation) {
-        // Resolve optimal observer for this constellation to guarantee it is visible high in the sky
-        const optimal = getOptimalObserverForConstellation(
-          selectedId,
-          observerRef.current,
-          selectedTimezoneRef.current,
-        );
-        const targetObs = optimal ? optimal.observer : observerRef.current;
-
-        // Synchronize simulation timeline and canvas state immediately with this constellation
-        simDateMs.current = new Date(targetObs.date).getTime();
-        lastSyncedLat.current = targetObs.latitude;
-        lastSyncedLon.current = targetObs.longitude;
-        observerRef.current = targetObs;
-
-        const starIds = new Set<string>();
-        constellation.segments.forEach(([a, b]) => {
-          starIds.add(a);
-          starIds.add(b);
-        });
-        let cx = 0;
-        let cy = 0;
-        let cz = 0;
-        let totalWeight = 0;
-        starIds.forEach((id) => {
-          const s = BRIGHT_STARS.find((star) => star.id === id);
-          if (s) {
-            const h = starToHorizon(s, targetObs);
-            // Weight stars by astronomical flux so iconic bright asterisms (like the Big Dipper in Ursa Major) dominate the center
-            const w = Math.pow(10, -0.4 * s.magnitude);
-            cx += h.vector.x * w;
-            cy += h.vector.y * w;
-            cz += h.vector.z * w;
-            totalWeight += w;
-          }
-        });
-        if (totalWeight > 0) {
-          const len = Math.hypot(cx, cy, cz) || 1;
-          const nx = cx / len;
-          const ny = cy / len;
-          const nz = cz / len;
-          targetYaw = Math.atan2(nx, -nz);
-          const rawPitch = Math.asin(Math.max(-1, Math.min(1, ny)));
-          // Limit pitch between 0.22 (~13°) and 1.25 (~72°) to center constellation in sky and avoid zenith gimbal singularity
-          targetPitch = Math.max(0.22, Math.min(1.25, rawPitch));
-        }
-
-        // Immediately update WebGL stars and Milky Way so the constellation is visible right away
-        if (handleRef.current && catalogRef.current.length > 0) {
-          const visibleStars = starsToHorizon(catalogRef.current, targetObs);
-          handleRef.current.updateStars(visibleStars, selectedId);
-          const basis = calculateMilkyWayBasis(targetObs);
-          const xVec = new THREE.Vector3(basis.xAxis.x, basis.xAxis.y, basis.xAxis.z);
-          const yVec = new THREE.Vector3(basis.yAxis.x, basis.yAxis.y, basis.yAxis.z);
-          const zVec = new THREE.Vector3(basis.zAxis.x, basis.zAxis.y, basis.zAxis.z);
-          const mwMat = new THREE.Matrix4().makeBasis(xVec, yVec, zVec).invert();
-          handleRef.current.updateMilkyWay(mwMat);
-        }
+      const center = CONSTELLATION_CENTERS.get(selectedId);
+      if (center) {
+        const target = starToHorizon(center, observerRef.current);
+        targetYaw = Math.atan2(target.vector.x, -target.vector.z);
+        targetPitch = THREE.MathUtils.degToRad(target.altitude);
       }
     }
 
@@ -267,7 +179,7 @@ export default function StarSeaCanvas({
 
     animId = requestAnimationFrame(animateFlyTo);
     return () => cancelAnimationFrame(animId);
-  }, [selectedId, targetNonce]);
+  }, [selectedId, targetNonce, observer.latitude, observer.longitude]);
 
   useEffect(() => {
     let disposed = false;
@@ -299,32 +211,15 @@ export default function StarSeaCanvas({
           navigator.hardwareConcurrency || 4,
           readNetworkHints(),
         );
-        const catalog = [
-          ...BRIGHT_STARS,
-          ...createFaintStarField(
-            Math.min(
-              180,
-              Math.max(0, getQualitySettings(level).starLimit - BRIGHT_STARS.length),
-            ),
-          ),
-        ];
-        catalogRef.current = catalog;
-        const visibleStars = starsToHorizon(catalog, observerRef.current);
-
-        const basis = calculateMilkyWayBasis(observerRef.current);
-        poolXVec.set(basis.xAxis.x, basis.xAxis.y, basis.xAxis.z);
-        poolYVec.set(basis.yAxis.x, basis.yAxis.y, basis.yAxis.z);
-        poolZVec.set(basis.zAxis.x, basis.zAxis.y, basis.zAxis.z);
-        const initialMwMat = poolMwMat.makeBasis(poolXVec, poolYVec, poolZVec).invert().clone();
-
+        const initialOrientation = skyOrientation(observerRef.current);
         const handle = createScene(
           canvas,
           getQualitySettings(level),
-          visibleStars,
+          BRIGHT_STARS,
           CONSTELLATIONS,
           selectedIdRef.current,
           waveModeRef.current === "rippled" ? 1.0 : 0.0,
-          initialMwMat,
+          initialOrientation,
           { onMilkyWayProgress: onMilkyWayProgressRef.current },
         );
         handleRef.current = handle;
@@ -421,37 +316,19 @@ export default function StarSeaCanvas({
             previousTime = now;
 
             if (isPlayingRef.current && handleRef.current) {
-              // Real-time sidereal continuous progression at 60 FPS (Zero-Allocation Render Loop)
+              // Accelerated sky clock
               // 1x = 1 celestial minute per real second = 60,000 ms per second
               const advanceMs = dt * (playSpeedRef.current || 1) * 60 * 1000;
               simDateMs.current += advanceMs;
 
               const simDateObj = new Date(simDateMs.current);
-              const dateIso = simDateObj.toISOString();
-
-              const currentObs: Observer = {
-                ...observerRef.current,
-                date: dateIso,
-              };
-              observerRef.current = currentObs;
-
-              const astroObs = toAstronomyObserver(currentObs);
-
-              if (catalogRef.current.length > 0) {
-                const visibleStars = starsToHorizon(catalogRef.current, currentObs, simDateObj, astroObs);
-                handle.updateStars(visibleStars, selectedIdRef.current);
-              }
-              const basis = calculateMilkyWayBasis(currentObs, simDateObj, astroObs);
-              poolXVec.set(basis.xAxis.x, basis.xAxis.y, basis.xAxis.z);
-              poolYVec.set(basis.yAxis.x, basis.yAxis.y, basis.yAxis.z);
-              poolZVec.set(basis.zAxis.x, basis.zAxis.y, basis.zAxis.z);
-              poolMwMat.makeBasis(poolXVec, poolYVec, poolZVec).invert();
-              handle.updateMilkyWay(poolMwMat);
+              handle.orient(skyOrientation(observerRef.current, simDateObj, orientation.current));
 
               // Throttle datetime picker UI update (every 400ms) to avoid React re-render thrashing
               if (now - lastUiSyncTime.current > 400) {
                 lastUiSyncTime.current = now;
-                onObserverDateUpdateRef.current?.(dateIso);
+                lastReportedDate.current = simDateObj.toISOString();
+                onObserverDateUpdateRef.current?.(lastReportedDate.current);
               }
             }
 

@@ -18,6 +18,7 @@ export type StarRecord = {
 
 export type ConstellationDefinition = {
   id: string;
+  abbreviation: string;
   nameZh: string;
   nameEn: string;
   descriptionZh: string;

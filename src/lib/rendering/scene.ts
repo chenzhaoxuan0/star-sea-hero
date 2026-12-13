@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { QualitySettings } from "./quality";
-import type { ConstellationDefinition, HorizonPosition, StarRecord } from "@/types/astronomy";
+import type { ConstellationDefinition, StarRecord } from "@/types/astronomy";
 import { createSky, type SkyHandle, type SkyOptions } from "./sky";
 import type { MilkyWayTier } from "./milkyWayTexture";
 import { createOcean, type OceanHandle } from "./ocean";
@@ -9,10 +9,8 @@ export type SceneHandle = {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;
-  starPositions: Map<string, THREE.Vector3>;
   updateConstellation: (id: string) => void;
-  updateStars: (newStars: Array<StarRecord & { horizon: HorizonPosition }>, selectedId: string) => void;
-  updateMilkyWay: (matrix: THREE.Matrix4) => void;
+  orient: SkyHandle["orient"];
   setMilkyWayTarget: (target: MilkyWayTier | "auto") => void;
   updateClouds: (density: number, elevation: number, coverage: number, offset?: { x: number; y: number }) => void;
   setWaveMode: (mode: number) => void;
@@ -23,11 +21,11 @@ export type SceneHandle = {
 export function createScene(
   canvas: HTMLCanvasElement,
   quality: QualitySettings,
-  stars: Array<StarRecord & { horizon: HorizonPosition }> = [],
+  stars: StarRecord[] = [],
   constellations: ConstellationDefinition[] = [],
   selectedConstellationId = "",
   initialWaveMode = 1.0,
-  initialMilkyWayMatrix?: THREE.Matrix4,
+  initialOrientation?: THREE.Matrix4,
   skyOptions?: SkyOptions,
 ): SceneHandle {
   const renderer = new THREE.WebGLRenderer({
@@ -73,20 +71,16 @@ export function createScene(
 
   // 1. Sky & Celestial Layer
   const sky: SkyHandle = createSky(
-    quality,
     stars,
     constellations,
     selectedConstellationId,
-    initialMilkyWayMatrix,
+    initialOrientation,
     {
       maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
       maxTextureSize: renderer.capabilities.maxTextureSize,
       onMilkyWayProgress: skyOptions?.onMilkyWayProgress,
     },
   );
-  if (initialMilkyWayMatrix) {
-    sky.updateMilkyWay(initialMilkyWayMatrix);
-  }
   scene.add(sky.skyDome);
   scene.add(sky.starPoints);
   scene.add(sky.constellationLines);
@@ -99,14 +93,6 @@ export function createScene(
 
   const updateConstellation = (id: string) => {
     sky.updateConstellations(id);
-  };
-
-  const updateStars = (newStars: Array<StarRecord & { horizon: HorizonPosition }>, selectedId: string) => {
-    sky.updateStars(newStars, selectedId);
-  };
-
-  const updateMilkyWay = (matrix: THREE.Matrix4) => {
-    sky.updateMilkyWay(matrix);
   };
 
   const setMilkyWayTarget = (target: MilkyWayTier | "auto") => {
@@ -137,10 +123,8 @@ export function createScene(
     scene,
     camera,
     renderer,
-    starPositions: sky.starPositions,
+    orient: sky.orient,
     updateConstellation,
-    updateStars,
-    updateMilkyWay,
     setMilkyWayTarget,
     updateClouds,
     setWaveMode,

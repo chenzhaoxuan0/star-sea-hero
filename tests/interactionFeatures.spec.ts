@@ -2,6 +2,9 @@ import { test, expect } from "@playwright/test";
 import path from "node:path";
 
 const artifactDir = "C:\\Users\\chenziyu\\.gemini\\antigravity-ide\\brain\\6b40b3b9-4b0b-4bac-b750-18ab115729a0";
+type SkyDebugWindow = Window & {
+  __debug?: { view?: { current?: { yaw?: number; pitch?: number } } };
+};
 
 test.describe("Star Sea Hero - Targeting, Immersive Tap & Mobile UI Compression", () => {
   test("clicking non-UI canvas directly toggles immersive mode", async ({ page }) => {
@@ -59,10 +62,10 @@ test.describe("Star Sea Hero - Targeting, Immersive Tap & Mobile UI Compression"
 
     // Verify camera aim from window.__debug
     const camAim = await page.evaluate(() => {
-      const debug = (window as any).__debug;
+      const debug = (window as SkyDebugWindow).__debug;
       return {
-        yaw: debug?.view?.current?.yaw,
-        pitch: debug?.view?.current?.pitch,
+        yaw: debug?.view?.current?.yaw ?? Number.NaN,
+        pitch: debug?.view?.current?.pitch ?? Number.NaN,
       };
     });
 
@@ -81,7 +84,7 @@ test.describe("Star Sea Hero - Targeting, Immersive Tap & Mobile UI Compression"
     await page.waitForTimeout(300);
 
     const draggedAim = await page.evaluate(() => {
-      const debug = (window as any).__debug;
+      const debug = (window as SkyDebugWindow).__debug;
       return debug?.view?.current?.yaw;
     });
     expect(draggedAim).not.toEqual(camAim.yaw);
@@ -92,10 +95,10 @@ test.describe("Star Sea Hero - Targeting, Immersive Tap & Mobile UI Compression"
     await page.waitForTimeout(1400);
 
     const refocusedAim = await page.evaluate(() => {
-      const debug = (window as any).__debug;
+      const debug = (window as SkyDebugWindow).__debug;
       return {
-        yaw: debug?.view?.current?.yaw,
-        pitch: debug?.view?.current?.pitch,
+        yaw: debug?.view?.current?.yaw ?? Number.NaN,
+        pitch: debug?.view?.current?.pitch ?? Number.NaN,
       };
     });
 

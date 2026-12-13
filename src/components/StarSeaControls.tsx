@@ -9,7 +9,7 @@ import {
   TIMEZONE_PRESETS,
   observerDateValue,
 } from "@/data/defaultObserver";
-import { CONSTELLATION_OPTIMAL_MAP } from "@/lib/astronomy/constellationFocus";
+import { getOptimalObserverForConstellation } from "@/lib/astronomy/constellationFocus";
 import DarkDateTimePicker from "./DarkDateTimePicker";
 
 export default function StarSeaControls({
@@ -64,7 +64,9 @@ export default function StarSeaControls({
   const [showCloudPopover, setShowCloudPopover] = useState(false);
   const descriptionScrollRef = useRef<HTMLDivElement>(null);
   const selected = constellations.find((item) => item.id === selectedId);
-  const optimalInfo = selectedId ? CONSTELLATION_OPTIMAL_MAP[selectedId] : null;
+  const optimalInfo = selectedId ? getOptimalObserverForConstellation(selectedId, observer, selectedTimezone)?.info : null;
+  const currentTzOffsetHours =
+    TIMEZONE_PRESETS.find((tz) => tz.id === selectedTimezone)?.offsetHours ?? 8;
 
   // Translate vertical mouse wheel scrolling into horizontal scroll on description row
   useEffect(() => {
@@ -356,7 +358,7 @@ export default function StarSeaControls({
         <label className="col-span-2 sm:col-span-1 grid gap-0.5 sm:gap-1 min-w-0">
           <span className="hidden sm:flex items-center gap-1 text-xs text-white/70">
             <Star size={11} className="text-cyan shrink-0" />
-            <span className="truncate">星宿天区 (选择跳转)</span>
+            <span className="truncate">星宿天区 (共 {constellations.length} 星座)</span>
           </span>
           <div className="relative flex items-center min-w-0">
             <select
@@ -366,10 +368,12 @@ export default function StarSeaControls({
               style={{ colorScheme: "dark" }}
               className="h-[30px] sm:min-h-10 w-full min-w-0 appearance-none truncate rounded-lg sm:rounded-xl border border-white/15 bg-black/40 pl-3 pr-8 text-[10.5px] sm:text-xs text-white outline-none transition-colors hover:border-cyan focus:border-cyan cursor-pointer [color-scheme:dark]"
             >
-              <option value="" className="bg-[#0b1324] text-white">探索全天星图 (未指定)</option>
+              <option value="" className="bg-[#0b1324] text-white">
+                探索全天星图 (共 {constellations.length} 星座 · 未指定)
+              </option>
               {constellations.map((constellation) => (
                 <option key={constellation.id} value={constellation.id} className="bg-[#0b1324] text-white">
-                  {constellation.nameZh} / {constellation.nameEn}
+                  {constellation.abbreviation} · {constellation.nameZh} / {constellation.nameEn}
                 </option>
               ))}
             </select>
@@ -433,8 +437,9 @@ export default function StarSeaControls({
           <div className="flex items-center gap-1 sm:gap-1.5">
             <div className="flex-1 min-w-0 sm:flex-initial">
               <DarkDateTimePicker
-                value={observerDateValue(observer)}
+                value={observerDateValue(observer, selectedTimezone)}
                 onChange={onDateChange}
+                timezoneOffsetHours={currentTzOffsetHours}
               />
             </div>
             {/* Speed Multiplier Dropdown */}
@@ -497,7 +502,7 @@ export default function StarSeaControls({
               </button>
               {optimalInfo && (
                 <span className="shrink-0 rounded-full border border-cyan/40 bg-cyan/15 px-2 py-0.5 text-[10px] sm:text-[11px] font-medium leading-none text-cyan shadow-sm shadow-cyan/10">
-                  已自动跳转至【{optimalInfo.optimalLatitudeNameZh} · {optimalInfo.seasonNameZh}】最佳视界
+                  推荐观测【{optimalInfo.optimalLatitudeNameZh} · {optimalInfo.seasonNameZh}】
                 </span>
               )}
               <span className="shrink-0 text-white/60">：{selected.descriptionZh}</span>

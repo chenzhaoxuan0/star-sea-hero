@@ -1,4 +1,8 @@
 import * as THREE from "three";
+import {
+  MILKY_WAY_DECLINATION_ORIGIN_TURNS,
+  MILKY_WAY_RA_ORIGIN_TURNS,
+} from "@/lib/astronomy/coordinates";
 
 /**
  * Atmospheric twilight glow, astronomical Milky Way galaxy, and adjustable starlit clouds.
@@ -141,9 +145,11 @@ export const SkyShader = {
       if (elevation > -0.005) {
         vec3 vEq = (milkyWayMatrix * vec4(ray, 0.0)).xyz;
         float declination = asin(clamp(vEq.z, -1.0, 1.0));
-        float v = declination / 3.141592653589793 + 0.5;
+        float v = declination / 3.141592653589793 + ${MILKY_WAY_DECLINATION_ORIGIN_TURNS.toFixed(1)};
         float ra = atan(vEq.y, vEq.x);
-        float u = fract(0.2239 - ra / 6.283185307179586);
+        // These panoramas have RA 6h at the seam, increasing to the left.
+        // TextureLoader flips rows on upload, so the north pole is at v=1.
+        float u = fract(${MILKY_WAY_RA_ORIGIN_TURNS.toFixed(2)} - ra / 6.283185307179586);
 
         vec4 mwTex = texture2D(uMilkyWayMap, vec2(u, v));
 

@@ -3,31 +3,75 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 
+import { formatDateInTimezone } from "@/data/defaultObserver";
+
 interface DarkDateTimePickerProps {
   value: string; // ISO or YYYY-MM-DDTHH:mm
   onChange: (value: string) => void;
   disabled?: boolean;
+  timezoneOffsetHours?: number;
+}
+
+type WallClockParts = {
+  year: number;
+  month: number; // 0-indexed
+  day: number;
+  hours: number;
+  minutes: number;
+};
+
+const FALLBACK_WALL_CLOCK: WallClockParts = {
+  year: 2026,
+  month: 8,
+  day: 15,
+  hours: 21,
+  minutes: 30,
+};
+
+function parseWallClockString(raw: string): WallClockParts | null {
+  const match = raw.trim().match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const hours = Number(match[4]);
+  const minutes = Number(match[5]);
+  if (month < 0 || month > 11 || day < 1 || day > 31 || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    return null;
+  }
+  return { year, month, day, hours, minutes };
+}
+
+function parsePickerValue(value: string, timezoneOffsetHours: number): WallClockParts {
+  const trimmed = value.trim();
+  if (!trimmed) return FALLBACK_WALL_CLOCK;
+
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) {
+    const formatted = formatDateInTimezone(trimmed, timezoneOffsetHours);
+    return (formatted && parseWallClockString(formatted)) || FALLBACK_WALL_CLOCK;
+  }
+
+  return parseWallClockString(trimmed) ?? FALLBACK_WALL_CLOCK;
+}
+
+function getNowInTimezone(timezoneOffsetHours: number): WallClockParts {
+  return parseWallClockString(formatDateInTimezone(new Date(), timezoneOffsetHours)) ?? FALLBACK_WALL_CLOCK;
 }
 
 export default function DarkDateTimePicker({
   value,
   onChange,
   disabled = false,
+  timezoneOffsetHours = 8,
 }: DarkDateTimePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const hourListRef = useRef<HTMLDivElement>(null);
   const minuteListRef = useRef<HTMLDivElement>(null);
 
-  // Parse current value
-  const parsedDate = new Date(value);
-  const isValidDate = !Number.isNaN(parsedDate.getTime());
-
-  const year = isValidDate ? parsedDate.getFullYear() : new Date().getFullYear();
-  const month = isValidDate ? parsedDate.getMonth() : new Date().getMonth();
-  const dateNum = isValidDate ? parsedDate.getDate() : new Date().getDate();
-  const hours = isValidDate ? parsedDate.getHours() : 21;
-  const minutes = isValidDate ? parsedDate.getMinutes() : 30;
+  // Parse wall-clock fields without using the host computer's local timezone
+  const { year, month, day: dateNum, hours, minutes } = parsePickerValue(value, timezoneOffsetHours);
 
   // View state for calendar browsing
   const [viewYear, setViewYear] = useState(year);
@@ -35,12 +79,9 @@ export default function DarkDateTimePicker({
 
   // Synchronize view state when value changes externally
   useEffect(() => {
-    const d = new Date(value);
-    if (!Number.isNaN(d.getTime())) {
-      setViewYear(d.getFullYear());
-      setViewMonth(d.getMonth());
-    }
-  }, [value]);
+    setViewYear(year);
+    setViewMonth(month);
+  }, [year, month]);
 
   // Click outside to close
   useEffect(() => {
@@ -77,11 +118,11 @@ export default function DarkDateTimePicker({
     }
   }, [isOpen]);
 
-  // Calendar calculations
-  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-  const firstDayWeekday = new Date(viewYear, viewMonth, 1).getDay(); // 0 = Sun, 1 = Mon ...
+  // Calendar calculations in pure UTC calendar arithmetic (independent of host OS timezone)
+  const daysInMonth = new Date(Date.UTC(viewYear, viewMonth + 1, 0)).getUTCDate();
+  const firstDayWeekday = new Date(Date.UTC(viewYear, viewMonth, 1)).getUTCDay(); // 0 = Sun, 1 = Mon ...
   const startOffset = firstDayWeekday === 0 ? 6 : firstDayWeekday - 1; // Mon = 0, Sun = 6
-  const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+  const prevMonthDays = new Date(Date.UTC(viewYear, viewMonth, 0)).getUTCDate();
 
   const handlePrevMonth = () => {
     if (viewMonth === 0) {
@@ -123,11 +164,13 @@ export default function DarkDateTimePicker({
   };
 
   const handleJumpToday = () => {
-    const now = new Date();
-    setViewYear(now.getFullYear());
-    setViewMonth(now.getMonth());
-    emitDateTime(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes());
+    const now = getNowInTimezone(timezoneOffsetHours);
+    setViewYear(now.year);
+    setViewMonth(now.month);
+    emitDateTime(now.year, now.month, now.day, now.hours, now.minutes);
   };
+
+  const today = isOpen ? getNowInTimezone(timezoneOffsetHours) : null;
 
   // Formatted display in trigger input
   const displayString = `${String(year).padStart(4, "0")}/${String(month + 1).padStart(2, "0")}/${String(dateNum).padStart(2, "0")} ${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
@@ -231,9 +274,10 @@ export default function DarkDateTimePicker({
                   const isSelected =
                     viewYear === year && viewMonth === month && dayVal === dateNum;
                   const isToday =
-                    viewYear === new Date().getFullYear() &&
-                    viewMonth === new Date().getMonth() &&
-                    dayVal === new Date().getDate();
+                    today !== null &&
+                    viewYear === today.year &&
+                    viewMonth === today.month &&
+                    dayVal === today.day;
 
                   return (
                     <button

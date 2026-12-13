@@ -5,10 +5,13 @@ import { Sparkles } from "lucide-react";
 import { CONSTELLATIONS } from "@/data/constellations";
 import {
   DEFAULT_OBSERVER,
+  DEFAULT_TIMEZONE_ID,
   LATITUDE_PRESETS,
   TIMEZONE_PRESETS,
   formatCoordinatesLabel,
+  getDefaultNightDate,
   observerFromDateInput,
+  switchObserverTimezone,
 } from "@/data/defaultObserver";
 import type { CloudSettings, Observer } from "@/types/astronomy";
 import { getOptimalObserverForConstellation } from "@/lib/astronomy/constellationFocus";
@@ -53,8 +56,9 @@ export default function StarSeaHero() {
   const [waveMode, setWaveMode] = useState<"calm" | "rippled">("rippled");
 
   // Timezone & Latitude preset selection
-  const [selectedTimezone, setSelectedTimezone] = useState("UTC+8");
+  const [selectedTimezone, setSelectedTimezone] = useState(DEFAULT_TIMEZONE_ID);
   const [selectedLatitude, setSelectedLatitude] = useState("35N");
+  const [hasMounted, setHasMounted] = useState(false);
 
   // Auto-lapse playback state & speed (1x = 1 min/sec, 2x = 2 min/sec, etc.) - default on
   const [isPlaying, setIsPlaying] = useState(true);
@@ -93,10 +97,16 @@ export default function StarSeaHero() {
     );
   }, []);
 
-  // Restore a previously chosen clarity after hydration, so the canvas applies it on its
-  // first ladder run rather than only after the visitor touches the toggle.
+  // Restore persisted clarity and today's 21:30 in the observer's timezone after hydration
+  // so SSR/static HTML and initial client render never diverge.
   useEffect(() => {
     setMilkyWayTier(readStoredMilkyWayTier());
+    setObserver((current) =>
+      current.date === DEFAULT_OBSERVER.date
+        ? { ...current, date: getDefaultNightDate(DEFAULT_TIMEZONE_ID) }
+        : current,
+    );
+    setHasMounted(true);
   }, []);
 
   const handleCycleMilkyWayTier = useCallback(() => {
@@ -125,8 +135,8 @@ export default function StarSeaHero() {
   };
 
   const handleDateChange = (value: string) => {
-    if (!value || Number.isNaN(new Date(value).getTime())) return;
-    setObserver((current) => observerFromDateInput(current, value));
+    if (!value) return;
+    setObserver((current) => observerFromDateInput(current, value, selectedTimezone));
   };
 
   const handleToggleWaveMode = () => {
@@ -138,15 +148,10 @@ export default function StarSeaHero() {
   };
 
   const handleTimezoneChange = (tzId: string) => {
-    setSelectedTimezone(tzId);
     const tz = TIMEZONE_PRESETS.find((t) => t.id === tzId);
     if (!tz) return;
-
-    setObserver((current) => ({
-      ...current,
-      longitude: tz.longitude,
-      label: formatCoordinatesLabel(current.latitude, tz.longitude, tz.id),
-    }));
+    setSelectedTimezone(tzId);
+    setObserver((current) => switchObserverTimezone(current, tzId));
   };
 
   const handleLatitudeChange = (latId: string) => {
@@ -204,12 +209,10 @@ export default function StarSeaHero() {
 
     const interval = setInterval(() => {
       setObserver((current) => {
-        const d = new Date(current.date);
-        d.setMinutes(d.getMinutes() + playSpeed);
-        return {
-          ...current,
-          date: d.toISOString(),
-        };
+        const nextMs = Date.parse(current.date) + playSpeed * 60_000;
+        return Number.isFinite(nextMs)
+          ? { ...current, date: new Date(nextMs).toISOString() }
+          : current;
       });
     }, 1000);
 
@@ -222,22 +225,29 @@ export default function StarSeaHero() {
       className="star-sea-hero relative h-screen w-full overflow-hidden bg-space text-white"
     >
       {!fallback && (
-        <StarSeaCanvas
-          observer={observer}
-          selectedId={selectedId}
-          targetNonce={focusNonce}
-          selectedTimezone={selectedTimezone}
-          waveMode={waveMode}
-          cloudSettings={cloudSettings}
-          isPlaying={isPlaying}
-          playSpeed={playSpeed}
-          onObserverDateUpdate={handleObserverDateUpdate}
-          onCanvasClick={handleCanvasClick}
-          onReady={handleReady}
-          onError={handleError}
-          onMilkyWayProgress={handleMilkyWayProgress}
-          milkyWayTier={milkyWayTier}
-        />
+        hasMounted ? (
+          <StarSeaCanvas
+            observer={observer}
+            selectedId={selectedId}
+            targetNonce={focusNonce}
+            waveMode={waveMode}
+            cloudSettings={cloudSettings}
+            isPlaying={isPlaying}
+            playSpeed={playSpeed}
+            onObserverDateUpdate={handleObserverDateUpdate}
+            onCanvasClick={handleCanvasClick}
+            onReady={handleReady}
+            onError={handleError}
+            onMilkyWayProgress={handleMilkyWayProgress}
+            milkyWayTier={milkyWayTier}
+          />
+        ) : (
+          <canvas
+            aria-hidden="true"
+            className="star-sea-canvas"
+            data-testid="star-sea-canvas"
+          />
+        )
       )}
       <div className="star-sea-vignette" />
       <div className="star-sea-grain" />

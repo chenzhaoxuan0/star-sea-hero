@@ -1,5 +1,20 @@
-import type { Observer } from "@/types/astronomy";
-import { formatCoordinatesLabel, TIMEZONE_PRESETS } from "@/data/defaultObserver";
+import { Body, Equator, Horizon, SiderealTime } from "astronomy-engine";
+import { CONSTELLATIONS } from "@/data/constellations";
+import {
+  formatCoordinatesLabel,
+  LATITUDE_PRESETS,
+  TIMEZONE_PRESETS,
+  type LatitudePreset,
+  type TimezonePreset,
+} from "@/data/defaultObserver";
+import { STAR_BY_ID } from "@/data/stars";
+import { starToHorizon } from "@/lib/astronomy/coordinates";
+import { toAstronomyObserver } from "@/lib/astronomy/observer";
+import type {
+  ConstellationDefinition,
+  Observer,
+  StarRecord,
+} from "@/types/astronomy";
 
 export type ConstellationOptimalInfo = {
   id: string;
@@ -13,282 +28,434 @@ export type ConstellationOptimalInfo = {
   seasonNameZh: string;
 };
 
-/**
- * Calibrated celestial parameters and best observation conditions for all 21 key constellations.
- * Latitudes and seasons are distributed so constellations are observed at prime viewing angles (25° - 65°)
- * in dark nocturnal skies (~21:30 local time).
- */
-export const CONSTELLATION_OPTIMAL_MAP: Record<string, ConstellationOptimalInfo> = {
-  aries: {
-    id: "aries",
-    nameZh: "白羊座",
-    raHours: 2.19,
-    decDegrees: 22.7,
-    optimalLatitudeId: "60N",
-    optimalLatitudeNameZh: "北纬 60° · 高纬拱极",
-    optimalLatitude: 60.0,
-    dayOfYear: 335,
-    seasonNameZh: "初冬南天白羊初升",
-  },
-  taurus: {
-    id: "taurus",
-    nameZh: "金牛座",
-    raHours: 4.48,
-    decDegrees: 18.4,
-    optimalLatitudeId: "60N",
-    optimalLatitudeNameZh: "北纬 60° · 高纬拱极",
-    optimalLatitude: 60.0,
-    dayOfYear: 5,
-    seasonNameZh: "冬夜毕宿金牛",
-  },
-  gemini: {
-    id: "gemini",
-    nameZh: "双子座",
-    raHours: 7.01,
-    decDegrees: 23.8,
-    optimalLatitudeId: "60N",
-    optimalLatitudeNameZh: "北纬 60° · 高纬拱极",
-    optimalLatitude: 60.0,
-    dayOfYear: 43,
-    seasonNameZh: "冬夜双子并肩",
-  },
-  cancer: {
-    id: "cancer",
-    nameZh: "巨蟹座",
-    raHours: 8.64,
-    decDegrees: 19.4,
-    optimalLatitudeId: "60N",
-    optimalLatitudeNameZh: "北纬 60° · 高纬拱极",
-    optimalLatitude: 60.0,
-    dayOfYear: 68,
-    seasonNameZh: "春初暗夜蜂巢星团",
-  },
-  leo: {
-    id: "leo",
-    nameZh: "狮子座",
-    raHours: 10.53,
-    decDegrees: 19.1,
-    optimalLatitudeId: "60N",
-    optimalLatitudeNameZh: "北纬 60° · 高纬拱极",
-    optimalLatitude: 60.0,
-    dayOfYear: 97,
-    seasonNameZh: "春夜王者雄狮",
-  },
-  virgo: {
-    id: "virgo",
-    nameZh: "室女座",
-    raHours: 13.48,
-    decDegrees: -1.0,
-    optimalLatitudeId: "35N",
-    optimalLatitudeNameZh: "北纬 35° · 温带星空",
-    optimalLatitude: 35.0,
-    dayOfYear: 142,
-    seasonNameZh: "温带春夜室女凌空",
-  },
-  libra: {
-    id: "libra",
-    nameZh: "天秤座",
-    raHours: 15.34,
-    decDegrees: -16.4,
-    optimalLatitudeId: "35N",
-    optimalLatitudeNameZh: "北纬 35° · 温带星空",
-    optimalLatitude: 35.0,
-    dayOfYear: 170,
-    seasonNameZh: "温带初夏金秤横空",
-  },
-  scorpius: {
-    id: "scorpius",
-    nameZh: "天蝎座",
-    raHours: 16.90,
-    decDegrees: -33.9,
-    optimalLatitudeId: "0EQ",
-    optimalLatitudeNameZh: "赤道 0° · 水天一色",
-    optimalLatitude: 0.0,
-    dayOfYear: 194,
-    seasonNameZh: "赤道盛夏壮丽心宿",
-  },
-  sagittarius: {
-    id: "sagittarius",
-    nameZh: "人马座 (银心茶壶)",
-    raHours: 18.98,
-    decDegrees: -29.1,
-    optimalLatitudeId: "0EQ",
-    optimalLatitudeNameZh: "赤道 0° · 水天一色",
-    optimalLatitude: 0.0,
-    dayOfYear: 225,
-    seasonNameZh: "赤道盛夏银河核心",
-  },
-  capricornus: {
-    id: "capricornus",
-    nameZh: "摩羯座",
-    raHours: 21.07,
-    decDegrees: -18.8,
-    optimalLatitudeId: "35N",
-    optimalLatitudeNameZh: "北纬 35° · 温带星空",
-    optimalLatitude: 35.0,
-    dayOfYear: 257,
-    seasonNameZh: "温带初秋摩羯水天",
-  },
-  aquarius: {
-    id: "aquarius",
-    nameZh: "宝瓶座",
-    raHours: 22.48,
-    decDegrees: -9.1,
-    optimalLatitudeId: "35N",
-    optimalLatitudeNameZh: "北纬 35° · 温带星空",
-    optimalLatitude: 35.0,
-    dayOfYear: 279,
-    seasonNameZh: "温带深秋甘霖宝瓶",
-  },
-  pisces: {
-    id: "pisces",
-    nameZh: "双鱼座",
-    raHours: 0.15,
-    decDegrees: 14.2,
-    optimalLatitudeId: "60N",
-    optimalLatitudeNameZh: "北纬 60° · 高纬拱极",
-    optimalLatitude: 60.0,
-    dayOfYear: 305,
-    seasonNameZh: "高纬秋夜双鱼深空",
-  },
-  orion: {
-    id: "orion",
-    nameZh: "猎户座",
-    raHours: 5.50,
-    decDegrees: 6.5,
-    optimalLatitudeId: "35N",
-    optimalLatitudeNameZh: "北纬 35° · 温带星空",
-    optimalLatitude: 35.0,
-    dayOfYear: 20,
-    seasonNameZh: "冬夜猎户南中天",
-  },
-  "ursa-major": {
-    id: "ursa-major",
-    nameZh: "大熊座 (北斗七星)",
-    raHours: 12.32,
-    decDegrees: 55.6,
-    optimalLatitudeId: "35N",
-    optimalLatitudeNameZh: "北纬 35° · 温带星空",
-    optimalLatitude: 35.0,
-    dayOfYear: 102,
-    seasonNameZh: "春夜北天北斗高悬",
-  },
-  cassiopeia: {
-    id: "cassiopeia",
-    nameZh: "仙后座 (W形星群)",
-    raHours: 1.02,
-    decDegrees: 60.1,
-    optimalLatitudeId: "35N",
-    optimalLatitudeNameZh: "北纬 35° · 温带星空",
-    optimalLatitude: 35.0,
-    dayOfYear: 317,
-    seasonNameZh: "温带北天秋冬仙后",
-  },
-  "canis-major": {
-    id: "canis-major",
-    nameZh: "大犬座",
-    raHours: 6.88,
-    decDegrees: -23.2,
-    optimalLatitudeId: "35N",
-    optimalLatitudeNameZh: "北纬 35° · 温带星空",
-    optimalLatitude: 35.0,
-    dayOfYear: 41,
-    seasonNameZh: "温带冬夜天狼璀璨",
-  },
-  cygnus: {
-    id: "cygnus",
-    nameZh: "天鹅座 (北天十字)",
-    raHours: 20.22,
-    decDegrees: 38.5,
-    optimalLatitudeId: "0EQ",
-    optimalLatitudeNameZh: "赤道 0° · 水天一色",
-    optimalLatitude: 0.0,
-    dayOfYear: 244,
-    seasonNameZh: "赤道盛夏银河十字",
-  },
-  lyra: {
-    id: "lyra",
-    nameZh: "天琴座 (织女星)",
-    raHours: 18.82,
-    decDegrees: 36.3,
-    optimalLatitudeId: "0EQ",
-    optimalLatitudeNameZh: "赤道 0° · 水天一色",
-    optimalLatitude: 0.0,
-    dayOfYear: 223,
-    seasonNameZh: "赤道盛夏织女横空",
-  },
-  aquila: {
-    id: "aquila",
-    nameZh: "天鹰座 (牛郎星)",
-    raHours: 19.66,
-    decDegrees: 9.9,
-    optimalLatitudeId: "35N",
-    optimalLatitudeNameZh: "北纬 35° · 温带星空",
-    optimalLatitude: 35.0,
-    dayOfYear: 236,
-    seasonNameZh: "温带盛夏牛郎银河",
-  },
-  crux: {
-    id: "crux",
-    nameZh: "南十字座",
-    raHours: 12.50,
-    decDegrees: -59.7,
-    optimalLatitudeId: "0EQ",
-    optimalLatitudeNameZh: "赤道 0° · 水天一色",
-    optimalLatitude: 0.0,
-    dayOfYear: 127,
-    seasonNameZh: "赤道水天南十字",
-  },
-  "ursa-minor": {
-    id: "ursa-minor",
-    nameZh: "小熊座 (北极星)",
-    raHours: 2.50,
-    decDegrees: 89.3,
-    optimalLatitudeId: "35N",
-    optimalLatitudeNameZh: "北纬 35° · 温带星空",
-    optimalLatitude: 35.0,
-    dayOfYear: 102,
-    seasonNameZh: "温带北天永恒极星",
-  },
+type ConstellationGeometry = {
+  constellation: ConstellationDefinition;
+  stars: StarRecord[];
+  raHours: number;
+  decDegrees: number;
 };
 
+type LatitudeEvaluation = {
+  preset: LatitudePreset;
+  minStarAltitude: number;
+  centerAltitude: number;
+  sunAltitude: number;
+};
+
+type CachedOptimalSelection = {
+  dateIso: string;
+  latitudeId: string;
+  info: ConstellationOptimalInfo;
+};
+
+const DEG_TO_RAD = Math.PI / 180;
+const RAD_TO_DEG = 180 / Math.PI;
+const HOURS_TO_RAD = Math.PI / 12;
+const RAD_TO_HOURS = 12 / Math.PI;
+const MS_PER_HOUR = 3_600_000;
+const MS_PER_DAY = 86_400_000;
+// Sidereal clock advances ~3m56.55s per solar day relative to solar clock.
+const SIDEREAL_ADVANCE_HOURS_PER_DAY = 24 / 365.24219;
+// Local 23:30 stays near midnight for minimal twilight/midnight-sun impact while remaining on the calendar night.
+const LOCAL_OBSERVATION_HOUR = 23.5;
+const DEFAULT_TIMEZONE_ID = "UTC+8";
+const DEFAULT_ELEVATION_METERS = 20;
+
+function normalizeHours(hours: number): number {
+  const wrapped = hours % 24;
+  return wrapped < 0 ? wrapped + 24 : wrapped;
+}
+
+function isLeapYear(year: number): boolean {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+
+function resolveTimezonePreset(timezoneId: string): TimezonePreset {
+  return (
+    TIMEZONE_PRESETS.find((t) => t.id === timezoneId) ??
+    TIMEZONE_PRESETS.find((t) => t.id === DEFAULT_TIMEZONE_ID) ??
+    TIMEZONE_PRESETS[0]
+  );
+}
+
+function resolveObservationYear(dateInput: string): number {
+  const parsed = new Date(dateInput);
+  return Number.isNaN(parsed.getTime())
+    ? new Date().getUTCFullYear()
+    : parsed.getUTCFullYear();
+}
+
 /**
- * Calculates optimal observation time (21:30 local night) and viewing latitude
- * so the selected constellation is situated at a majestic observing altitude above the sea.
+ * Computes each constellation's J2000 center via 3D unit-vector averaging of all unique
+ * figure segment endpoints, cleanly handling RA 0h/24h wraparound, poles, and multi-part
+ * figures such as Serpens.
+ */
+function buildConstellationGeometry(
+  constellation: ConstellationDefinition,
+): ConstellationGeometry {
+  const uniqueIds = new Set<string>();
+  for (const [a, b] of constellation.segments) {
+    uniqueIds.add(a);
+    uniqueIds.add(b);
+  }
+
+  const stars: StarRecord[] = [];
+  let sx = 0;
+  let sy = 0;
+  let sz = 0;
+
+  for (const id of uniqueIds) {
+    const star = STAR_BY_ID.get(id);
+    if (!star) continue;
+    stars.push(star);
+
+    const raRad = star.raHours * HOURS_TO_RAD;
+    const decRad = star.decDegrees * DEG_TO_RAD;
+    const cosDec = Math.cos(decRad);
+    sx += cosDec * Math.cos(raRad);
+    sy += cosDec * Math.sin(raRad);
+    sz += Math.sin(decRad);
+  }
+
+  const len = Math.hypot(sx, sy, sz);
+  if (len <= 1e-12) {
+    return { constellation, stars, raHours: 0, decDegrees: 0 };
+  }
+
+  const nx = sx / len;
+  const ny = sy / len;
+  const nz = sz / len;
+  const decDegrees = Math.asin(Math.max(-1, Math.min(1, nz))) * RAD_TO_DEG;
+  const xyLen = Math.hypot(nx, ny);
+  const raHours =
+    xyLen > 1e-12 ? normalizeHours(Math.atan2(ny, nx) * RAD_TO_HOURS) : 0;
+
+  return { constellation, stars, raHours, decDegrees };
+}
+
+const CONSTELLATION_GEOMETRY_MAP = new Map<string, ConstellationGeometry>(
+  CONSTELLATIONS.map((c) => [c.id, buildConstellationGeometry(c)]),
+);
+
+/** J2000 direction of each figure's unique endpoint centroid. */
+export const CONSTELLATION_CENTERS = new Map<string, StarRecord>(
+  Array.from(CONSTELLATION_GEOMETRY_MAP, ([id, geometry]) => [
+    id,
+    {
+      id: `center-${id}`,
+      name: geometry.constellation.nameEn,
+      raHours: geometry.raHours,
+      decDegrees: geometry.decDegrees,
+      magnitude: 99,
+      color: "#ffffff",
+      constellation: id,
+    },
+  ]),
+);
+
+/**
+ * Finds the night in `year` when `targetRaHours` is closest to meridian transit
+ * at `LOCAL_OBSERVATION_HOUR` local time for the timezone's longitude.
+ */
+function findMeridianTransitDate(
+  year: number,
+  targetRaHours: number,
+  tz: TimezonePreset,
+): { date: Date; dayOfYear: number } {
+  const daysInYear = isLeapYear(year) ? 366 : 365;
+  const baseUtcMs =
+    Date.UTC(year, 0, 1, 0, 0, 0) +
+    (LOCAL_OBSERVATION_HOUR - tz.offsetHours) * MS_PER_HOUR;
+
+  const gmst0 = SiderealTime(new Date(baseUtcMs));
+  const lst0 = normalizeHours(gmst0 + tz.longitude / 15);
+  const deltaHours = normalizeHours(targetRaHours - lst0);
+  const approxDayOffset = Math.round(deltaHours / SIDEREAL_ADVANCE_HOURS_PER_DAY);
+
+  let bestDayOffset = 0;
+  let bestDate = new Date(baseUtcMs);
+  let bestHourDiff = Infinity;
+
+  for (let d = approxDayOffset - 2; d <= approxDayOffset + 2; d++) {
+    const wrappedOffset = ((d % daysInYear) + daysInYear) % daysInYear;
+    const candidate = new Date(baseUtcMs + wrappedOffset * MS_PER_DAY);
+    const lst = normalizeHours(SiderealTime(candidate) + tz.longitude / 15);
+    let diff = Math.abs(lst - targetRaHours);
+    if (diff > 12) diff = 24 - diff;
+    if (diff < bestHourDiff) {
+      bestHourDiff = diff;
+      bestDayOffset = wrappedOffset;
+      bestDate = candidate;
+    }
+  }
+
+  return { date: bestDate, dayOfYear: bestDayOffset + 1 };
+}
+
+function formatSeasonNameZh(
+  date: Date,
+  offsetHours: number,
+  latitude: number,
+): string {
+  const localDate = new Date(date.getTime() + offsetHours * MS_PER_HOUR);
+  const month = localDate.getUTCMonth() + 1;
+
+  if (Math.abs(latitude) <= 15) {
+    return `${month} 月赤道夜空`;
+  }
+
+  const northSeason =
+    month >= 3 && month <= 5
+      ? "春夜"
+      : month >= 6 && month <= 8
+        ? "夏夜"
+        : month >= 9 && month <= 11
+          ? "秋夜"
+          : "冬夜";
+
+  if (latitude > 15) {
+    return `${month} 月北天${northSeason}`;
+  }
+
+  const southSeason =
+    month >= 3 && month <= 5
+      ? "秋夜"
+      : month >= 6 && month <= 8
+        ? "冬夜"
+        : month >= 9 && month <= 11
+          ? "春夜"
+          : "夏夜";
+  return `${month} 月南天${southSeason}`;
+}
+
+function evaluateLatitudePreset(
+  geometry: ConstellationGeometry,
+  preset: LatitudePreset,
+  date: Date,
+  dateIso: string,
+  tz: TimezonePreset,
+  elevation: number,
+): LatitudeEvaluation {
+  const candidateObserver: Observer = {
+    latitude: preset.latitude,
+    longitude: tz.longitude,
+    elevation,
+    date: dateIso,
+    label: formatCoordinatesLabel(preset.latitude, tz.longitude, tz.id),
+  };
+
+  const astroObs = toAstronomyObserver(candidateObserver);
+  const sunEq = Equator(Body.Sun, date, astroObs, true, true);
+  const sunAltitude = Horizon(date, astroObs, sunEq.ra, sunEq.dec).altitude;
+
+  let minStarAltitude = Infinity;
+  let cx = 0;
+  let cy = 0;
+  let cz = 0;
+
+  for (const star of geometry.stars) {
+    const h = starToHorizon(star, candidateObserver);
+    if (h.altitude < minStarAltitude) {
+      minStarAltitude = h.altitude;
+    }
+    cx += h.vector.x;
+    cy += h.vector.y;
+    cz += h.vector.z;
+  }
+
+  const vecLen = Math.hypot(cx, cy, cz) || 1;
+  const centerAltitude =
+    Math.asin(Math.max(-1, Math.min(1, cy / vecLen))) * RAD_TO_DEG;
+
+  return {
+    preset,
+    minStarAltitude: Number.isFinite(minStarAltitude) ? minStarAltitude : 0,
+    centerAltitude,
+    sunAltitude,
+  };
+}
+
+function scoreLatitudeEvaluation(ev: LatitudeEvaluation): [number, number, number, number, number] {
+  const visibilityTier =
+    ev.minStarAltitude > 0 && ev.centerAltitude > 15 && ev.sunAltitude < 0
+      ? 0
+      : ev.minStarAltitude > 0 && ev.sunAltitude < 0
+        ? 1
+        : ev.sunAltitude < 0
+          ? 2
+          : 3;
+
+  // Prefer astronomical night (<= -18°), then nautical (<= -12°), civil (<= -6°), then < 0°.
+  const darknessTier =
+    ev.sunAltitude <= -18
+      ? 0
+      : ev.sunAltitude <= -12
+        ? 1
+        : ev.sunAltitude <= -6
+          ? 2
+          : ev.sunAltitude < 0
+            ? 3
+            : 4;
+
+  // Prefer constellation center within 35°–65° above horizon; tie-break toward 50°.
+  const bandDistance =
+    ev.centerAltitude < 35
+      ? 35 - ev.centerAltitude
+      : ev.centerAltitude > 65
+        ? ev.centerAltitude - 65
+        : 0;
+  const midpointDistance = Math.abs(ev.centerAltitude - 50);
+
+  return [
+    visibilityTier,
+    darknessTier,
+    bandDistance,
+    midpointDistance,
+    -ev.minStarAltitude,
+  ];
+}
+
+function compareScores(a: number[], b: number[]): number {
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
+}
+
+function computeOptimalSelection(
+  geometry: ConstellationGeometry,
+  year: number,
+  tz: TimezonePreset,
+  elevation: number,
+): CachedOptimalSelection {
+  const { date, dayOfYear } = findMeridianTransitDate(
+    year,
+    geometry.raHours,
+    tz,
+  );
+  const dateIso = date.toISOString();
+
+  let bestEval: LatitudeEvaluation | null = null;
+  let bestScore: number[] | null = null;
+
+  for (const preset of LATITUDE_PRESETS) {
+    const evaluation = evaluateLatitudePreset(
+      geometry,
+      preset,
+      date,
+      dateIso,
+      tz,
+      elevation,
+    );
+    const score = scoreLatitudeEvaluation(evaluation);
+    if (!bestScore || compareScores(score, bestScore) < 0) {
+      bestScore = score;
+      bestEval = evaluation;
+    }
+  }
+
+  const chosen = bestEval!.preset;
+  const info: ConstellationOptimalInfo = {
+    id: geometry.constellation.id,
+    nameZh: geometry.constellation.nameZh,
+    raHours: geometry.raHours,
+    decDegrees: geometry.decDegrees,
+    optimalLatitudeId: chosen.id,
+    optimalLatitudeNameZh: chosen.nameZh,
+    optimalLatitude: chosen.latitude,
+    dayOfYear,
+    seasonNameZh: formatSeasonNameZh(date, tz.offsetHours, chosen.latitude),
+  };
+
+  return {
+    dateIso,
+    latitudeId: chosen.id,
+    info,
+  };
+}
+
+const OPTIMAL_SELECTION_CACHE = new Map<string, CachedOptimalSelection>();
+
+function getCachedOptimalSelection(
+  geometry: ConstellationGeometry,
+  year: number,
+  tz: TimezonePreset,
+  elevation: number,
+): CachedOptimalSelection {
+  const key = `${geometry.constellation.id}|${year}|${tz.id}|${elevation}`;
+  let cached = OPTIMAL_SELECTION_CACHE.get(key);
+  if (!cached) {
+    cached = computeOptimalSelection(geometry, year, tz, elevation);
+    OPTIMAL_SELECTION_CACHE.set(key, cached);
+  }
+  return cached;
+}
+
+/**
+ * Calibrated celestial parameters and optimal observation conditions for all 88 IAU constellations.
+ * Centers are computed via J2000 unit-vector averaging of unique figure endpoints; observation dates
+ * and latitude presets are solved dynamically for the current year and dark midnight skies.
+ */
+export const CONSTELLATION_OPTIMAL_MAP: Record<string, ConstellationOptimalInfo> =
+  (() => {
+    const defaultTz = resolveTimezonePreset(DEFAULT_TIMEZONE_ID);
+    const currentYear = new Date().getUTCFullYear();
+    const map: Record<string, ConstellationOptimalInfo> = {};
+
+    for (const constellation of CONSTELLATIONS) {
+      const geometry = CONSTELLATION_GEOMETRY_MAP.get(constellation.id);
+      if (!geometry) continue;
+      const selection = getCachedOptimalSelection(
+        geometry,
+        currentYear,
+        defaultTz,
+        DEFAULT_ELEVATION_METERS,
+      );
+      map[constellation.id] = selection.info;
+    }
+
+    return map;
+  })();
+
+/**
+ * Calculates optimal observation time (near local midnight at meridian transit) and viewing latitude
+ * so the selected constellation has all endpoints above the horizon in dark night skies.
  */
 export function getOptimalObserverForConstellation(
   constellationId: string,
   currentObserver: Observer,
-  timezoneId = "UTC+8",
+  timezoneId = DEFAULT_TIMEZONE_ID,
 ): {
   observer: Observer;
   latitudeId: string;
   info: ConstellationOptimalInfo;
 } | null {
-  const info = CONSTELLATION_OPTIMAL_MAP[constellationId];
-  if (!info) return null;
+  const geometry = CONSTELLATION_GEOMETRY_MAP.get(constellationId);
+  if (!geometry) return null;
 
-  // Local 21:30 in the observer's timezone
-  const tz = TIMEZONE_PRESETS.find((t) => t.id === timezoneId) || { offsetHours: 8 };
-  // Local 21:30 means UTC = 21.5 - offsetHours
-  const utcHours = (21.5 - tz.offsetHours + 24) % 24;
-  const utcH = Math.floor(utcHours);
-  const utcM = Math.round((utcHours - utcH) * 60);
+  const tz = resolveTimezonePreset(timezoneId);
+  const year = resolveObservationYear(currentObserver.date);
+  const elevation = Number.isFinite(currentObserver.elevation)
+    ? currentObserver.elevation
+    : DEFAULT_ELEVATION_METERS;
 
-  const d = new Date(Date.UTC(2026, 0, 1, utcH, utcM, 0));
-  d.setUTCDate(d.getUTCDate() + info.dayOfYear);
+  const selection = getCachedOptimalSelection(geometry, year, tz, elevation);
 
-  const newLat = info.optimalLatitude;
   const newObserver: Observer = {
     ...currentObserver,
-    latitude: newLat,
-    date: d.toISOString(),
-    label: formatCoordinatesLabel(newLat, currentObserver.longitude, timezoneId),
+    latitude: selection.info.optimalLatitude,
+    longitude: tz.longitude,
+    date: selection.dateIso,
+    label: formatCoordinatesLabel(
+      selection.info.optimalLatitude,
+      tz.longitude,
+      tz.id,
+    ),
   };
 
   return {
     observer: newObserver,
-    latitudeId: info.optimalLatitudeId,
-    info,
+    latitudeId: selection.latitudeId,
+    info: selection.info,
   };
 }

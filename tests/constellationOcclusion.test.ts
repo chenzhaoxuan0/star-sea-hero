@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { CONSTELLATIONS } from "@/data/constellations";
-import { BRIGHT_STARS } from "@/data/stars";
 
 describe("Constellation below-horizon occlusion logic", () => {
   it("clips line segments so no vertices have y < 0 when stars set below sea level", () => {

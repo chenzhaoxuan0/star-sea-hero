@@ -13,7 +13,7 @@
 [![Three.js](https://img.shields.io/badge/Three.js-0.186-000000.svg?logo=three.js)](https://threejs.org/)
 [![React 19](https://img.shields.io/badge/React-19.2-61dafb.svg?logo=react)](https://react.dev/)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5.0-3178c6.svg?logo=typescript)](https://www.typescriptlang.org/)
-[![Unit Tests](https://img.shields.io/badge/Vitest-31%20passed-brightgreen.svg)](#-测试)
+[![Unit Tests](https://img.shields.io/badge/Vitest-41%20passed-brightgreen.svg)](#-测试)
 
 在线体验：[galaxy.zxcorner.cn](https://galaxy.zxcorner.cn/) ｜ [star-sea-hero.pages.dev](https://star-sea-hero.pages.dev/)
 
@@ -22,19 +22,17 @@
 ---
 
 > [!WARNING]
-> **先读这一段：这是一个「看效果」的项目，不是天文科普工具。**
+> **这是一个仍在校准的交互天球，不是天文观测仪器。**
 >
 > - 本项目的初衷，是测试**用 AI 复刻星空画面**能做到什么程度；制作过程中也要求 AI 尽量往准确的方向做。
-> - 但作者目前**没有足够的专业知识与时间**，无法对本项目做全面、专业的校验。
-> - 画面里**有不少星空效果并不是真实的**，最典型的是恒星的**闪烁**。
-> - 所以结论是：**这个项目的星空并不完全准确。**
-> - 开源只有一个目的：**作为「AI 生成效果」供学习与交流**。
-> - **不可用于任何事实性科普内容**：不要拿它讲天文，不要把画面当作真实星空的证据、参考或对照。
-> - 请只把它当成**一个「看效果」的东西**。
+> - 恒星与星座图形来自有版本记录的星表和星图数据，银河底图与它们共享赤经、赤纬坐标系。
+> - 坐标、地点、时刻和地平视场还需要跨设备与独立星图的端到端验收。
+> - 恒星颜色、星等、闪烁、海面和大气仍是视觉近似；多种星历效应尚未完整建模。
+> - 画面适合检查天球方向与星座形状，不应用作观测导航或定量测量。
 >
 > **English summary**
 >
-> This project exists to test how well an AI can recreate a starry-sky scene in the browser. Accuracy was requested during production, but the author has neither the astronomy expertise nor the time to verify the result, and several effects — twinkling in particular — are not physically real. **The sky shown here is not accurate.** It is open-sourced solely for learning and discussion about AI-generated visuals, must **not** be used for factual or educational astronomy content, and should be treated as a **visual demo, nothing more**.
+> This interactive celestial dome uses versioned star and constellation catalogs registered to the Milky Way panorama through shared equatorial coordinates. Its coordinate alignment and 88-constellation coverage are implemented; independent end-to-end sky-chart validation remains ongoing. Colours, magnitudes, twinkling, ocean and atmosphere are visual approximations. Use it to inspect sky orientation and constellation shapes, not for observing navigation or precise measurement.
 
 ---
 
@@ -42,10 +40,10 @@
 
 | | |
 | --- | --- |
-| ✅ **它是什么** | 一次「让 AI 把静态星空复刻成可交互的实时 3D 画面」的实验：真实星表 + 天球坐标换算 + WebGL 天球与海面着色器 + 可交互的时间、纬度、海况控制。 |
-| ❌ **它不是什么** | 不是天文模拟器，不是星图 / 星历工具，不是任何意义上的「真实星空还原」，也不能当作科普素材。 |
+| ✅ **它是什么** | 一个使用 HIP 恒星目录、88 个 IAU 星座图形和共享 J2000 赤道坐标的可交互 WebGL 天球，可按观测时间与地点转动。 |
+| ❌ **它不是什么** | 颜色、亮度、闪烁、银河成像和大气仍是视觉近似；坐标配准还需用独立星图验收。 |
 
-一句话：**看的是 AI 做出来的效果，不是星空本身。**
+恒星和星座按坐标定位；渲染效果不等同于专业观测星图。
 
 ## ⚠️ 已知偏差：哪些地方「不是真的」
 
@@ -54,18 +52,18 @@
 | 画面元素 | 代码里实际怎么做的 | 和真实星空的差别 |
 | --- | --- | --- |
 | ✨ 恒星闪烁 | 正弦 / 余弦函数驱动，频率与相位随机、越靠近地平线越快 | 真实闪烁来自大气湍流，随气团、视宁度、气压变化，不会规律起伏 |
-| 🌌 背景星点 | 程序随机生成：约一半沿一条「人造银道带」撒点，其余均匀分布，颜色取自 6 色调色板 | 真实暗星有真实的数量分布、颜色分布与银道聚集关系，这里是凑出来的 |
-| 🌌 银河 | 一张等距柱状投影的全天穹全景贴图（Stellarium 全天图），按赤经赤纬采样后叠加艺术化调色 | 是「一张真实照片贴在天上」，不是物理模拟的银河，没有真实的消光与结构演化 |
-| 🔭 深空天体（仙女座 M31、麦哲伦云等） | 只作为那张全景贴图里的像素存在，没有单独建模、单独定位 | 位置与细节取决于贴图本身，未经校验；换一版贴图就会看到不同的结果 |
+| 🌌 背景星点 | HYG v4.1 的 8,872 颗 HIP 恒星；星座连线端点即使暗于 6.5 等也保留 | 位置来自统一星表；绘制亮度和颜色仍是近似 |
+| 🌌 银河 | 等距柱状全天贴图按 RA/Dec 采样，并与恒星共用 J2000 到地平坐标变换 | 它是成像底图，经过艺术化调色，不是实时银河辐射或消光模型 |
+| 🔭 深空天体（仙女座 M31、麦哲伦云等） | 当前作为银河底图纹理呈现，没有逐个建模 | 细节与精确定位受底图分辨率和图像来源限制 |
 | ⭐ 亮度与颜色 | 用星表里的视星等近似映射点的大小与亮度，颜色取自预设色值 | 没有做真实的星等—亮度标度、色指数—色温换算，也没有真实的大气消光变暗 |
-| 🧭 恒星位置 | J2000 静态坐标 + `astronomy-engine` 地平换算（含大气折射），**未做**岁差、章动、光行差修正 | 时间拉长后存在约 0.1° 量级的系统性偏差，肉眼几乎不可见，但确实存在 |
+| 🧭 恒星位置 | HYG J2000 坐标经 `Rotation_EQJ_HOR` 映到几何地平系；星点、连线和银河共享同一天球朝向 | 未逐星应用自行、光行差、视差与折射 |
 | 🌫️ 地平线大气消光 | 用 `smoothstep` 做的渐变渐暗 | 不是按消光系数与气团量算出来的，只是「看起来对」的渐变 |
 | 🌊 海面 | Gerstner 重力波（波数、角频率预计算）+ 艺术化反射扰动 | 波长等常数是按观感挑的，不是实测海况；没有真实的水体 BRDF 与次表面散射 |
 | ☁️ 云与雾 | `fbm` 噪声做域扭曲，纯程序化装饰 | 与真实云层无关 |
-| 🗓️ 星座最佳观测季 / 纬度 | 手工维护的查表数据 | 不是实时计算出来的，个别取值未必经得起推敲 |
+| 🗓️ 星座最佳观测季 / 纬度 | 根据图形端点、观测者经度、当前年份和太阳高度动态评分 | 预设纬度只覆盖四个纬度带，不代表所有实地的最佳观测条件 |
 | ⏱️ 时间流转 | 1x = 每秒推进 1 分钟天空时间（相当于现实 60 倍），可选 1 / 2 / 5 / 10 / 30 / 60 倍 | 不是按真实恒星日速率逐秒播放，是加速演示 |
 
-> 相对可信的部分：**亮星的方位**（J2000 坐标 + 观测者经纬度 + 恒星时换算）、**星座连线**（取自 Stellarium 标准连线）、**银河带的大致走向**。这些「看起来像」是有的，但同样没有经过专业校验。
+> 星点、连线和银河底图共用坐标变换；IAU 星座边界规定天区归属，传统图形连线取自 Stellarium modern。颜色、亮度和大气效果仍是视觉近似。
 
 ## ✨ 画面里做了什么
 
@@ -77,8 +75,8 @@
 
 ### 2. 星点与星座
 
-- **272 颗亮星**：取自 HYG 星表 v4.1（Hipparcos J2000.0），含视星等与颜色标注。
-- **21 个星座天区**：黄道十二宫，加上大熊、猎户、大犬、天鹅、天琴、天鹰、仙后、南十字、小熊。
+- **8,872 颗恒星**：取自 HYG v4.1 HIP 记录，涵盖视星等 ≤ 6.5 的星点和所有连线端点。
+- **全部 88 个星座**：使用 Stellarium modern HIP 连线，提供中文、拉丁名和 IAU 三字母缩写。
 - **天区特写**：选中星座后镜头平滑推近并高亮连线。
 - **地平遮挡**：落到海平面以下的星点与连线会被裁掉。
 
@@ -126,10 +124,10 @@
 
 | 用途 | 来源 |
 | --- | --- |
-| 亮星（272 颗） | HYG 星表 v4.1，Hipparcos J2000.0 坐标 / 视星等 |
-| 星座连线（21 个天区） | Stellarium 标准连线数据 |
+| 恒星（8,872 颗） | HYG v4.1，HIP / J2000 赤道坐标 / 视星等；CC BY-SA 4.0 |
+| 星座图形（88 个星座） | Stellarium modern sky culture；CC BY-SA 4.0 |
 | 银河全景贴图 | Stellarium 全天穹全景图（1K / 2K / 4K / 8K 等距柱状投影） |
-| 地平换算 | `astronomy-engine` 的 `Horizon()`（含大气折射修正） |
+| 地平换算 | `astronomy-engine` 的 EQJ→HOR 旋转矩阵（几何地平） |
 
 ### 渲染管线
 
@@ -186,8 +184,8 @@
 ## 🧪 测试
 
 ```bash
-npm run test        # Vitest 单元测试（31 项）
-npm run test:e2e    # Playwright 端到端测试（11 项）
+npm run test        # Vitest 单元测试（41 项）
+npm run test:e2e    # Playwright 端到端测试（12 项）
 ```
 
 单元测试覆盖坐标换算、星座高度角、地平遮挡、银河贴图分级加载与画质分档；端到端测试覆盖响应式布局、时间流转跳转与沉浸模式交互。
@@ -203,7 +201,7 @@ star-sea-hero/
 ├── src/
 │   ├── app/                      # Next.js 15 App Router 页面骨架与全局样式
 │   ├── components/               # 画布、控制 Dock、沉浸引导、时间选择器等核心组件
-│   ├── data/                     # HYG 亮星星表、21 个星座中西数据、观测地预设
+│   ├── data/                     # HYG 星表、88 个星座数据、观测地预设
 │   ├── lib/
 │   │   ├── astronomy/            # 赤道→地平坐标、恒星时、寻星算法
 │   │   └── rendering/            # Three.js 场景构建、银河贴图分级、海面与天幕着色器
@@ -217,4 +215,4 @@ star-sea-hero/
 
 本项目采用 [MIT License](LICENSE) 协议开源。欢迎自由学习、分享、衍生。
 
-再次提醒：源码与画面仅供 **AI 生成效果的学习与交流**，**不可用于任何事实性科普内容**；画面中的星空并非完全准确，请勿当作真实星空的参考资料。
+恒星与连线使用真实星表和 Stellarium 星座图形，并按共同的天球坐标定位。颜色、亮度、大气和水面仍是视觉近似；完整的独立天图验收仍在进行中。
