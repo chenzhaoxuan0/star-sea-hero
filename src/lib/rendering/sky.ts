@@ -291,6 +291,8 @@ export function createSky(
   }
   const constellationBoundaries = lines(false, boundaryGeometry, 0.13);
   const selectedBoundaries = lines(true, boundaryGeometry, 0.7);
+  constellationBoundaries.visible = false;
+  selectedBoundaries.visible = false;
   const constellationLines = lines(false, starGeometry, 0.24);
   const selectedLines = lines(true, starGeometry, 1);
   constellationBoundaries.renderOrder = 70;

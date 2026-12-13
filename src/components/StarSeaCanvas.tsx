@@ -26,6 +26,7 @@ export default function StarSeaCanvas({
   observer,
   selectedId,
   isImmersive = false,
+  showConstellationBoundaries = false,
   targetNonce,
   waveMode = "rippled",
   cloudSettings,
@@ -41,6 +42,7 @@ export default function StarSeaCanvas({
   observer: Observer;
   selectedId: string;
   isImmersive?: boolean;
+  showConstellationBoundaries?: boolean;
   targetNonce?: number;
   waveMode?: "calm" | "rippled";
   cloudSettings?: CloudSettings;
@@ -124,6 +126,10 @@ export default function StarSeaCanvas({
       handleRef.current.updateConstellation(isImmersive ? "" : selectedId);
     }
   }, [selectedId, isImmersive]);
+
+  useEffect(() => {
+    handleRef.current?.setConstellationBoundariesVisible(showConstellationBoundaries);
+  }, [showConstellationBoundaries]);
 
   // Re-run only the panorama ladder when the visitor changes the target clarity. The
   // scene, stars and ocean stay alive; rebuilding them would reset the camera and restart

@@ -17,6 +17,8 @@ export default function StarSeaControls({
   constellations,
   selectedId,
   onSelect,
+  showConstellationBoundaries = false,
+  onToggleConstellationBoundaries,
   onDateChange,
   waveMode,
   onToggleWaveMode,
@@ -41,6 +43,8 @@ export default function StarSeaControls({
   constellations: ConstellationDefinition[];
   selectedId: string;
   onSelect: (id: string) => void;
+  showConstellationBoundaries?: boolean;
+  onToggleConstellationBoundaries?: () => void;
   onDateChange: (value: string) => void;
   waveMode: "calm" | "rippled";
   onToggleWaveMode: () => void;
@@ -294,6 +298,27 @@ export default function StarSeaControls({
                 <span>微波</span>
               </>
             )}
+          </button>
+
+          {/* Center Title Toggle Button */}
+          <button
+            type="button"
+            onClick={onToggleConstellationBoundaries}
+            aria-label={showConstellationBoundaries ? "隐藏天区分隔线" : "显示天区分隔线"}
+            aria-pressed={showConstellationBoundaries}
+            title={showConstellationBoundaries ? "隐藏 88 星座天区分隔线" : "显示 88 星座天区分隔线"}
+            className={`inline-flex items-center gap-1 rounded-full border px-2 sm:px-3 py-0.5 sm:py-1 text-[10px] sm:text-xs font-medium transition-all cursor-pointer ${
+              showConstellationBoundaries
+                ? "border-cyan/40 bg-cyan/15 text-cyan hover:border-cyan hover:text-white"
+                : "border-white/15 bg-black/40 text-white/90 hover:border-cyan hover:text-white"
+            }`}
+          >
+            {showConstellationBoundaries ? (
+              <Eye size={11} aria-hidden="true" className="text-cyan" />
+            ) : (
+              <EyeOff size={11} aria-hidden="true" className="text-white/70" />
+            )}
+            <span>天区线</span>
           </button>
 
           {/* Center Title Toggle Button */}

@@ -50,6 +50,7 @@ export default function StarSeaHero() {
   const [milkyWayTier, setMilkyWayTier] = useState<MilkyWayTier | "auto">("auto");
   const [fallback, setFallback] = useState(false);
   const [selectedId, setSelectedId] = useState("");
+  const [showConstellationBoundaries, setShowConstellationBoundaries] = useState(false);
   const [observer, setObserver] = useState<Observer>(DEFAULT_OBSERVER);
 
   // Sea State: "calm" (mirror-like with star reflection) vs "rippled" (silky harmonics)
@@ -230,6 +231,7 @@ export default function StarSeaHero() {
             observer={observer}
             selectedId={selectedId}
             isImmersive={isImmersive}
+            showConstellationBoundaries={showConstellationBoundaries}
             targetNonce={focusNonce}
             waveMode={waveMode}
             cloudSettings={cloudSettings}
@@ -274,6 +276,10 @@ export default function StarSeaHero() {
         observer={observer}
         constellations={CONSTELLATIONS}
         selectedId={selectedId}
+        showConstellationBoundaries={showConstellationBoundaries}
+        onToggleConstellationBoundaries={() =>
+          setShowConstellationBoundaries((visible) => !visible)
+        }
         onSelect={handleSelectConstellation}
         onDateChange={handleDateChange}
         waveMode={waveMode}

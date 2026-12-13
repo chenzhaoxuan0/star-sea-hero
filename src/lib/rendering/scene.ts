@@ -10,6 +10,7 @@ export type SceneHandle = {
   camera: THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;
   updateConstellation: (id: string) => void;
+  setConstellationBoundariesVisible: (visible: boolean) => void;
   orient: SkyHandle["orient"];
   setMilkyWayTarget: (target: MilkyWayTier | "auto") => void;
   updateClouds: (density: number, elevation: number, coverage: number, offset?: { x: number; y: number }) => void;
@@ -99,6 +100,11 @@ export function createScene(
     sky.updateConstellations(id);
   };
 
+  const setConstellationBoundariesVisible = (visible: boolean) => {
+    sky.constellationBoundaries.visible = visible;
+    sky.selectedBoundaries.visible = visible;
+  };
+
   const setMilkyWayTarget = (target: MilkyWayTier | "auto") => {
     sky.setMilkyWayTarget(target);
   };
@@ -129,6 +135,7 @@ export function createScene(
     renderer,
     orient: sky.orient,
     updateConstellation,
+    setConstellationBoundariesVisible,
     setMilkyWayTarget,
     updateClouds,
     setWaveMode,
